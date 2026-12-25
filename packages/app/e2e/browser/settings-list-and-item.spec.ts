@@ -28,14 +28,17 @@ import {
   expectProviderBesideList,
   expectProviderPageAlone,
   expectProvidersListAlone,
+  expectRowHeights,
   expectRowsAsTallAs,
   leaveSettings,
   openProjectSettingsFromSidebar,
   openProviders,
+  projectRow,
   projectRowLines,
   projectRows,
   providerRowLines,
   providerRows,
+  rowHeights,
   selectSettingsSection,
   selectedProjectRows,
   selectedProviderRows,
@@ -51,11 +54,17 @@ const SHORT_SPLIT_WINDOW = { width: SPLIT_WINDOW.width, height: 400 };
 
 interface SeededProject {
   id: string;
+  /** The key the project's rows are identified by. */
+  key: string;
   name: string;
 }
 
 function listedProject(workspace: SeededWorkspace): SeededProject {
-  return { id: workspace.projectId, name: workspace.projectDisplayName };
+  return {
+    id: workspace.projectId,
+    key: workspace.projectKey,
+    name: workspace.projectDisplayName,
+  };
 }
 
 const test = base.extend<{
@@ -257,13 +266,13 @@ test.describe("a provider opened from the Providers list", () => {
     const claude = page.getByTestId(`provider-row-${CLAUDE.id}`).filter({ visible: true });
     await expect(page.getByTestId(`provider-row-${longNamedProvider.id}`)).toBeVisible();
 
-    await test.step("alone", async () => {
-      await expectRowsAsTallAs(rows, claude);
-    });
-    await test.step("beside a page", async () => {
+    await expectRowsAsTallAs(rows, claude);
+    const alone = await rowHeights(rows);
+
+    await test.step("beside a page, no row changes height", async () => {
       await openProviderDetail(page, CLAUDE.name);
       await expectProviderBesideList(page, CLAUDE);
-      await expectRowsAsTallAs(rows, claude);
+      await expectRowHeights(rows, alone);
     });
     await test.step("on a phone", async () => {
       await leaveProviderDetail(page);
@@ -358,16 +367,15 @@ test.describe("a project opened from the Projects list", () => {
     await page.setViewportSize(SPLIT_WINDOW);
     await openProjects(page);
     const rows = projectRowLines(page);
-    const shortRow = rows.filter({ hasText: short.name });
-    await expect(rows.filter({ hasText: longNamedProject.name })).toBeVisible();
+    const shortRow = projectRow(page, short.key);
+    await expect(projectRow(page, longNamedProject.key)).toBeVisible();
+    await expectRowsAsTallAs(rows, shortRow);
+    const alone = await rowHeights(rows);
 
-    await test.step("alone", async () => {
-      await expectRowsAsTallAs(rows, shortRow);
-    });
-    await test.step("beside a page", async () => {
+    await test.step("beside a page, no row changes height", async () => {
       await openProjectSettings(page, short.name);
       await expectProjectBesideList(page, short);
-      await expectRowsAsTallAs(rows, shortRow);
+      await expectRowHeights(rows, alone);
     });
     await test.step("on a phone", async () => {
       await returnToProjectsList(page);
@@ -384,13 +392,14 @@ test.describe("a project opened from the Projects list", () => {
     await openProjects(page);
     const rows = projectRows(page);
     await expect(rows).toHaveCount(manyProjects.length);
-    await expect(rows.last()).not.toBeInViewport();
-    const lastName = (await rows.last().getAttribute("aria-label"))!.replace(/^Edit /, "");
-    const last = manyProjects.find((project) => project.name === lastName)!;
+    // The list is in name order, so the last one seeded is the last row.
+    const last = manyProjects[manyProjects.length - 1];
+    const lastRow = projectRow(page, last.key);
+    await expect(lastRow).not.toBeInViewport();
 
     await test.step("selecting it by hand leaves the list where it was", async () => {
-      await rows.last().scrollIntoViewIfNeeded();
-      await rows.last().click();
+      await lastRow.scrollIntoViewIfNeeded();
+      await lastRow.click();
       await expectProjectBesideList(page, last);
       await expect(rows.first()).not.toBeInViewport();
     });
@@ -404,14 +413,14 @@ test.describe("a project opened from the Projects list", () => {
     await test.step("closing keeps the list there", async () => {
       await returnToProjectsList(page);
       await expectProjectsListAlone(page);
-      await expect(rows.last()).toBeInViewport();
+      await expect(lastRow).toBeInViewport();
       await expect(rows.first()).not.toBeInViewport();
     });
 
     await test.step("opening its settings from the sidebar does too", async () => {
       await leaveSettings(page);
       await gotoAppShell(page);
-      await openProjectSettingsFromSidebar(page, last.name);
+      await openProjectSettingsFromSidebar(page, last.key);
       await expectAppRoute(page, buildProjectSettingsRoute(getServerId(), last.id));
       await expect(selectedProjectRows(page)).toBeInViewport({ ratio: 1 });
     });

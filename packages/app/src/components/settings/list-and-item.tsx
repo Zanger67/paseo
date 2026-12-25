@@ -11,7 +11,7 @@ import { useLatchedBoolean } from "@/hooks/use-latched-boolean";
 import { useSettingsScrollPosition } from "@/navigation/settings-presentation";
 import { useViewportSnapshot } from "@/shell-layout/viewport-context";
 import { WindowChromeRegion } from "@/utils/desktop-window";
-import { MarkedRowContext } from "./selection-mark";
+import { SelectedRowContext } from "./item-row";
 
 const BesideListContext = createContext(false);
 
@@ -44,8 +44,8 @@ export interface SettingsListAndItemProps {
  *
  * The item keeps its place in the tree at every width, so a resize keeps what is typed in it.
  *
- * A list first shown with an item already open, as after a reload, scrolls to the row marked with
- * `SettingsSelectionMark`.
+ * A list first shown with an item already open, as after a reload, scrolls to the selected
+ * `SettingsItemRow`.
  */
 export function SettingsListAndItem({
   listKey,
@@ -60,7 +60,7 @@ export function SettingsListAndItem({
   const showsList = item === null || isSplit;
   // Once shown, the list stays mounted, so a sheet it opened keeps its input across a resize.
   const mountsList = useLatchedBoolean(showsList);
-  const { scroll, markRow } = useSettingsScrollPosition(listKey, showsList, item?.key ?? null);
+  const { scroll, revealRow } = useSettingsScrollPosition(listKey, showsList, item?.key ?? null);
   const listStyle = useMemo(
     () => [item ? styles.listColumn : styles.fill, !showsList && styles.hidden],
     [item, showsList],
@@ -76,7 +76,7 @@ export function SettingsListAndItem({
         <View style={listStyle}>
           {/* Beside an item, the list reaches neither top corner of the window. */}
           <WindowChromeRegion corners={item ? "none" : "both"}>
-            <MarkedRowContext.Provider value={markRow}>
+            <SelectedRowContext.Provider value={revealRow}>
               <PageLayout
                 title={title}
                 onBack={headerBack}
@@ -87,7 +87,7 @@ export function SettingsListAndItem({
               >
                 {list}
               </PageLayout>
-            </MarkedRowContext.Provider>
+            </SelectedRowContext.Provider>
           </WindowChromeRegion>
         </View>
       ) : null}

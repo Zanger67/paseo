@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { SettingsDetailRow, type SettingsRowHintStatus } from "@/components/settings";
+import { SettingsItemRow, type SettingsRowHintStatus } from "@/components/settings";
 import { Switch } from "@/components/ui/switch";
 import { describeBlocker } from "./blocker";
 import { rowHasSwitch, type RowSummary } from "./row-summary";
@@ -31,7 +31,7 @@ export function ProviderRow({
   summary,
   enabled,
   toggling,
-  selected,
+  selected = false,
   onOpen,
   onToggle,
 }: ProviderRowProps) {
@@ -56,7 +56,7 @@ export function ProviderRow({
     [enabled, handleToggle, hasSwitch, label, t, toggling],
   );
   return (
-    <SettingsDetailRow
+    <SettingsItemRow
       leading={icon}
       label={label}
       hint={hint.text}
