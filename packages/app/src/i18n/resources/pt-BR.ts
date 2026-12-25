@@ -4049,6 +4049,18 @@ export const ptBR: TranslationResources = {
         duplicate: "Duplicar um dos seus provedores",
         duplicateHint:
           "A mesma CLI com nome e configurações próprios, por exemplo para uma segunda conta.",
+        customCommand: "Comando personalizado",
+        customCommandHint: "Qualquer agente compatível com ACP",
+      },
+      customCommand: {
+        namePlaceholder: "Meu agente",
+        commandHint: "Inicia um agente compatível com ACP",
+        problems: {
+          unclosedQuote: "Feche as aspas",
+          emptyArgument: "Remova as aspas vazias",
+          homePath: "Use o caminho completo. ~ não é expandido",
+          assignment: "Comece pelo programa, não por NOME=valor",
+        },
       },
       list: {
         updatingTo: "Atualizando para {{version}}...",
@@ -4110,6 +4122,7 @@ export const ptBR: TranslationResources = {
         removing: "Removing...",
         rename: "Renomear",
         renameNamed: "Renomear {{name}}",
+        editCommand: "Editar comando",
       },
       remove: {
         confirmTitle: "Remove {{name}}?",

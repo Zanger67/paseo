@@ -1,10 +1,19 @@
-import { rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Dialog, Locator } from "@playwright/test";
 import { expect, test, type Page } from "../support/fixtures";
 import { openCompactModelPage, openModelPicker } from "../support/helpers/agent-profiles";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
 import { expectComposerVisible } from "../support/helpers/composer";
+import {
+  createCustomCommandButton,
+  echoAgentCommand,
+  expectProviderPage,
+  fillCustomCommand,
+  launchCommandField,
+  openCustomCommand,
+  openEditCommand,
+} from "../support/helpers/custom-command";
 import { openCustomModels, removeCustomModel } from "../support/helpers/custom-models";
 import { connectDaemonClient } from "../support/helpers/daemon-client-loader";
 import { getE2EDaemonPort } from "../support/helpers/daemon-port";
@@ -75,6 +84,7 @@ import {
   readHomeFile,
   saveProviderText,
 } from "../support/helpers/provider-instances";
+import { seedWorkspace } from "../support/helpers/seed-client";
 import {
   backToProviderList,
   expectNoUpdateFailure,
@@ -124,6 +134,7 @@ const PLUGIN_PROVIDER = {
 } as const;
 
 const INSTANCE_ID = "claude-work";
+const CUSTOM_COMMAND_ID = "my-agent";
 const INSTANCE_SECRET = "sk-e2e-instance-secret";
 const IN_FLIGHT_MODEL_ID = "in-flight-model";
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -539,7 +550,10 @@ test("duplicates a provider, configures it, renames it and deletes it", async ({
 
     await test.step("offers no rename for a built-in provider", async () => {
       await openProviderDetail(page, "Claude");
-      await expectProviderActions(page, { offers: ["Duplicate"], withholds: ["Rename"] });
+      await expectProviderActions(page, {
+        offers: ["Duplicate"],
+        withholds: ["Rename", "Edit command"],
+      });
       await expect(renamePencil(page, "Claude")).toHaveCount(0);
       await leaveProviderDetail(page);
     });
@@ -691,6 +705,109 @@ test("duplicates a provider, configures it, renames it and deletes it", async ({
   }
 });
 
+test("adds a custom command provider, runs an agent on it and replaces its command", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const workspace = await seedWorkspace({ repoPrefix: "custom-command-" });
+  // The spaces in these paths are what the quotes in the typed command are for.
+  const first = echoAgentCommand(path.join(workspace.repoPath, "first run.log"));
+  const second = echoAgentCommand(path.join(workspace.repoPath, "second run.log"));
+  const startAgent = (title: string, prompt: string) =>
+    workspace.client.createAgent({
+      provider: CUSTOM_COMMAND_ID,
+      cwd: workspace.repoPath,
+      workspaceId: workspace.workspaceId,
+      title,
+      initialPrompt: prompt,
+    });
+  try {
+    expect(await readConfiguredProvider(CUSTOM_COMMAND_ID)).toBeUndefined();
+    await gotoAppShell(page);
+    await openSettings(page);
+    await openSettingsHost(page, getServerId());
+    await openSettingsHostSection(page, getServerId(), "providers");
+
+    await test.step("asks for a name and a command before it can add", async () => {
+      await openCustomCommand(page, "header");
+      await expect(createCustomCommandButton(page)).toBeDisabled();
+      await fillCustomCommand(page, { name: "My agent", command: "   " });
+      await expect(createCustomCommandButton(page)).toBeDisabled();
+    });
+
+    await test.step("says what is wrong with a command and adds nothing", async () => {
+      await fillCustomCommand(page, { command: `${first.typed} "--acp` });
+      await createCustomCommandButton(page).click();
+      await expect(page.getByText("Close the quote", { exact: true })).toBeVisible();
+      expect(await readConfiguredProvider(CUSTOM_COMMAND_ID)).toBeUndefined();
+    });
+
+    await test.step("adds the provider and opens its page", async () => {
+      await fillCustomCommand(page, { command: first.typed });
+      await createCustomCommandButton(page).click();
+      await expectProviderPage(page, "My agent");
+      expect(await readConfiguredProvider(CUSTOM_COMMAND_ID)).toEqual({
+        extends: "acp",
+        label: "My agent",
+        command: first.argv,
+      });
+      await expectProviderActions(page, {
+        offers: ["Edit command", "Remove"],
+        withholds: ["Duplicate", "Rename"],
+      });
+    });
+
+    await test.step("starts an agent on it", async () => {
+      const agent = await startAgent("First", "hello");
+      await openAgentRoute(page, { workspaceId: workspace.workspaceId, agentId: agent.id });
+      await expect(page.getByText("echo: hello", { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      await gotoProviderPage(page, getServerId(), CUSTOM_COMMAND_ID);
+    });
+
+    await test.step("keeps the command when the edit is cancelled or leaves nothing", async () => {
+      const sheet = await openEditCommand(page);
+      const save = sheet.page().getByTestId("provider-command-save");
+      await expect(launchCommandField(sheet)).toHaveValue(/first run\.log/);
+      await expect(save).toBeDisabled();
+      await launchCommandField(sheet).fill("");
+      await expect(save).toBeDisabled();
+      await launchCommandField(sheet).fill(second.typed);
+      await sheet.page().getByTestId("provider-command-cancel").click();
+      await expect(launchCommandField(sheet)).toHaveCount(0);
+      expect(await readConfiguredProvider(CUSTOM_COMMAND_ID)).toMatchObject({
+        command: first.argv,
+      });
+    });
+
+    await test.step("replaces the command, shows it and launches it", async () => {
+      const sheet = await openEditCommand(page);
+      await launchCommandField(sheet).fill(second.typed);
+      await sheet.page().getByTestId("provider-command-save").click();
+      await expect(launchCommandField(sheet)).toHaveCount(0);
+      await page.getByRole("button", { name: /^Advanced/ }).click();
+      await expect(page.getByTestId("provider-advanced")).toContainText("second run.log");
+      expect(await readConfiguredProvider(CUSTOM_COMMAND_ID)).toEqual({
+        extends: "acp",
+        label: "My agent",
+        command: second.argv,
+      });
+      const agent = await startAgent("Second", "again");
+      await openAgentRoute(page, { workspaceId: workspace.workspaceId, agentId: agent.id });
+      await expect(page.getByText("echo: again", { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      expect(await readFile(second.argv[2], "utf8")).not.toBe("");
+    });
+  } finally {
+    await workspace.client
+      .patchDaemonConfig({ removeProviders: [CUSTOM_COMMAND_ID] })
+      .catch(() => undefined);
+    await workspace.cleanup();
+  }
+});
+
 test("Add provider asks what to add, from the page header and from under the list", async ({
   page,
 }) => {
@@ -700,6 +817,7 @@ test("Add provider asks what to add, from the page header and from under the lis
   });
   const registrySearch = page.getByRole("textbox", { name: "Search providers" });
   const duplicateForm = page.getByTestId("duplicate-provider-form");
+  const commandForm = page.getByTestId("custom-command-form");
   const duplicateKind = page.getByRole("button", {
     name: "Duplicate one of your providers",
     exact: true,
@@ -738,6 +856,10 @@ test("Add provider asks what to add, from the page header and from under the lis
       await expect(duplicateForm).toBeVisible();
       await backToProviderKinds(page);
       await expect(duplicateForm).toHaveCount(0);
+      await chooseProviderKind(page, "Custom command");
+      await expect(commandForm).toBeVisible();
+      await backToProviderKinds(page);
+      await expect(commandForm).toHaveCount(0);
       await closeAddProvider(page);
     });
 

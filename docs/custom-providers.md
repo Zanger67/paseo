@@ -540,7 +540,13 @@ Paseo also ships an in-app ACP provider catalog for common agents, including Cod
 
 ### Adding a generic ACP provider
 
-Set `extends: "acp"` and provide a `command`:
+In Settings, choose **Add provider**, then **Custom command**, and give it a name and a launch command. **Edit command** in the provider's menu replaces the command.
+
+The host runs the command without a shell. Quotes group words, but `$VAR`, pipes, `~` and a leading `NAME=value` do nothing, so the app refuses the last two in the program position. Environment variables go in `config.json`.
+
+The app offers **Edit command** on an `extends: "acp"` entry whose ID is not in the registry. An entry you write under a registry ID counts as a registry provider.
+
+In `config.json`, set `extends: "acp"` and provide a `command`:
 
 ```json
 {

@@ -2,6 +2,7 @@ import Copy from "lucide-react-native/icons/copy";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import Pencil from "lucide-react-native/icons/pencil";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
+import SquareTerminal from "lucide-react-native/icons/square-terminal";
 import Stethoscope from "lucide-react-native/icons/stethoscope";
 import Trash2 from "lucide-react-native/icons/trash";
 import { Fragment, useCallback, useState, type ReactNode } from "react";
@@ -15,6 +16,7 @@ import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { openExternalUrl } from "@/utils/open-external-url";
 import { DiagnosticSheet } from "./diagnostic-sheet";
 import { InstanceSheet } from "./instance-sheet";
+import { ProviderCommandSheet } from "./provider-command-sheet";
 import type { ProviderEntry } from "./provider-config";
 import { readProviderMenuItems } from "./provider-menu-items";
 import type { ProviderRefresh } from "./provider-refresh";
@@ -48,11 +50,20 @@ export function useProviderMenu({
   const { config } = useDaemonConfig(serverId);
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
+  const [commandSheet, setCommandSheet] = useState({ opening: 0, open: false });
   const { t } = useTranslation();
   const openDiagnostic = useCallback(() => setDiagnosticOpen(true), []);
   const closeDiagnostic = useCallback(() => setDiagnosticOpen(false), []);
   const openDuplicate = useCallback(() => setDuplicateOpen(true), []);
   const closeDuplicate = useCallback(() => setDuplicateOpen(false), []);
+  const openCommand = useCallback(
+    () => setCommandSheet(({ opening }) => ({ opening: opening + 1, open: true })),
+    [],
+  );
+  const closeCommand = useCallback(
+    () => setCommandSheet((current) => ({ ...current, open: false })),
+    [],
+  );
   const handleDuplicated = useCallback(
     (providerId: string) => {
       setDuplicateOpen(false);
@@ -93,6 +104,17 @@ export function useProviderMenu({
             {t("settings.providers.actions.rename")}
           </DropdownMenuItem>
         );
+      case "editCommand":
+        return (
+          <DropdownMenuItem
+            key={item.kind}
+            leading={commandIcon}
+            onSelect={openCommand}
+            testID="provider-edit-command"
+          >
+            {t("settings.providers.actions.editCommand")}
+          </DropdownMenuItem>
+        );
       case "diagnostic":
         return (
           <DropdownMenuItem
@@ -131,6 +153,13 @@ export function useProviderMenu({
         visible={diagnosticOpen}
         onClose={closeDiagnostic}
       />
+      <ProviderCommandSheet
+        serverId={serverId}
+        providerId={entry.provider}
+        visible={commandSheet.open}
+        opening={commandSheet.opening}
+        onClose={closeCommand}
+      />
       {duplicate ? (
         <InstanceSheet
           serverId={serverId}
@@ -148,6 +177,7 @@ export function useProviderMenu({
 const ThemedRotateCw = withUnistyles(RotateCw);
 const ThemedCopy = withUnistyles(Copy);
 const ThemedPencil = withUnistyles(Pencil);
+const ThemedSquareTerminal = withUnistyles(SquareTerminal);
 const ThemedStethoscope = withUnistyles(Stethoscope);
 const ThemedExternalLink = withUnistyles(ExternalLink);
 const ThemedTrash2 = withUnistyles(Trash2);
@@ -157,6 +187,7 @@ const destructiveIconColorMapping = (theme: Theme) => ({ color: theme.colors.des
 const checkIcon = <ThemedRotateCw size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />;
 const duplicateIcon = <ThemedCopy size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />;
 const renameIcon = <ThemedPencil size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />;
+const commandIcon = <ThemedSquareTerminal size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />;
 const diagnosticIcon = <ThemedStethoscope size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />;
 const docsIcon = <ThemedExternalLink size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />;
 const removeIcon = <ThemedTrash2 size={ICON_SIZE.sm} uniProps={destructiveIconColorMapping} />;

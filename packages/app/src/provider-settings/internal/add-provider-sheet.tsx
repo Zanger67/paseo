@@ -4,6 +4,7 @@ import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-moda
 import { SettingsCard, SettingsDetailRow } from "@/components/settings";
 import { useHostFeature } from "@/runtime/host-features";
 import type { AddProviderStep } from "./add-provider-step";
+import { useCustomCommandStep } from "./custom-command-form";
 import { useDuplicateStep } from "./duplicate-form";
 import { useRegistryStep } from "./registry-step";
 import { OVERLAY_SHEET_FRAME, type ProviderSheetFrame } from "./sheet-frame";
@@ -29,8 +30,9 @@ export function AddProviderSheet({
   const instances = useHostFeature(serverId, "providerInstances");
   const registry = useRegistryStep({ serverId, onAdded });
   const duplicate = useDuplicateStep({ serverId, onCancel: onClose, onCreated: onAdded });
+  const custom = useCustomCommandStep({ serverId, onCancel: onClose, onCreated: onAdded });
   // The first step's rows, in order.
-  const steps = instances ? [registry, duplicate] : [registry];
+  const steps = instances ? [registry, duplicate, custom] : [registry, custom];
   const [chosen, setChosen] = useState<number | null>(null);
   const step = chosen === null ? undefined : steps[chosen];
   const reset = step?.reset;

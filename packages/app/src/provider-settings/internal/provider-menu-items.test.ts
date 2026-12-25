@@ -19,6 +19,7 @@ const diagnostic = { kind: "diagnostic" };
 const docs = { kind: "docs", url: docsUrl };
 const remove = { kind: "remove" };
 const rename = { kind: "rename" };
+const editCommand = { kind: "editCommand" };
 const copyOf = (baseId: string) => ({ kind: "duplicate", baseId });
 
 describe("provider menu items", () => {
@@ -45,6 +46,16 @@ describe("provider menu items", () => {
         removable: true,
       }),
     ).toEqual([checkAgain, diagnostic, remove]);
+  });
+
+  it("offers a custom command provider Edit command", () => {
+    expect(
+      read({
+        entry: { provider: "my-agent" },
+        configured: { "my-agent": { extends: "acp", command: ["my-agent"] } },
+        removable: true,
+      }),
+    ).toEqual([checkAgain, editCommand, diagnostic, remove]);
   });
 
   it("offers Rename before a copy can be offered", () => {

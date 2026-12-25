@@ -15,6 +15,8 @@ import { selectHostFeature, useHostFeature } from "@/runtime/host-features";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import { confirmDialog } from "@/utils/confirm-dialog";
+import { createCustomCommandId, newCustomCommandConfig } from "./custom-command";
+import type { AddCustomCommand } from "./custom-command-form-model";
 import {
   createInstanceId,
   newInstanceConfig,
@@ -45,6 +47,8 @@ export interface ProviderConfigActions {
   addFromCatalog: (entry: AcpProviderCatalogItem) => Promise<boolean>;
   /** Adds another instance of a registered provider under an ID no provider holds. */
   addInstance: (instance: NewInstance) => { providerId: string; added: Promise<boolean> };
+  /** Adds a provider that runs a command the user typed. */
+  addCustomCommand: AddCustomCommand;
 }
 
 /** Writes a provider's Enabled flag, adds catalog providers and removes config-owned ones. */
@@ -157,19 +161,35 @@ export function useProviderConfigActions(serverId: string): ProviderConfigAction
     [add, serverId],
   );
 
-  const addInstance = useCallback(
-    (instance: NewInstance) => {
-      const taken = new Set([
+  const readTakenIds = useCallback(
+    () =>
+      new Set([
         ...(entries ?? []).map((entry) => entry.provider),
         ...Object.keys(config?.providers ?? {}),
-      ]);
-      const providerId = createInstanceId(instance.baseId, instance.name, taken);
+      ]),
+    [config, entries],
+  );
+
+  const addInstance = useCallback(
+    (instance: NewInstance) => {
+      const providerId = createInstanceId(instance.baseId, instance.name, readTakenIds());
       const added = add(providerId, () => ({
         providers: { [providerId]: newInstanceConfig(instance) },
       }));
       return { providerId, added };
     },
-    [add, config, entries],
+    [add, readTakenIds],
+  );
+
+  const addCustomCommand = useCallback<AddCustomCommand>(
+    (provider) => {
+      const providerId = createCustomCommandId(provider.name, readTakenIds());
+      const added = add(providerId, () => ({
+        providers: { [providerId]: newCustomCommandConfig(provider) },
+      }));
+      return { providerId, added };
+    },
+    [add, readTakenIds],
   );
 
   return {
@@ -181,6 +201,7 @@ export function useProviderConfigActions(serverId: string): ProviderConfigAction
     addingProviderId,
     addFromCatalog,
     addInstance,
+    addCustomCommand,
   };
 }
 
