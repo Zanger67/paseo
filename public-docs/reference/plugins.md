@@ -2822,12 +2822,12 @@ See the [workspace row badges example](https://github.com/getpaseo/paseo/tree/ma
 
 ### Workspace row menu items
 
-`addWorkspaceRowMenuItem({ id, title, Component })` adds an item to every workspace's menu in the
+`addWorkspaceRowMenuItem({ id, title, Component, button })` adds an item to every workspace's menu in the
 sidebar, after Paseo's own items. The same item appears from the row's `⋮` button, from a right click,
 and in the menu's bottom sheet on phones.
 
 `Component` mounts while a menu is open and receives `PluginWorkspaceRowMenuItemProps`: `theme`, `host`,
-`layout`, and the `workspaceId` of the row, which need not be the open workspace. Render
+`layout`, `presentation`, and the `workspaceId` of the row, which need not be the open workspace. Render
 `WorkspaceRowMenuItem` from `@getpaseo/plugin/client/ui`, or `null` when the item does not apply to the
 workspace. Render several when there is more than one thing to act on, such as each agent in the workspace:
 
@@ -2841,6 +2841,18 @@ workspace. Render several when there is more than one thing to act on, such as e
 The component has unmounted by the time a promise from `onSelect` settles, so do not set its state from
 there. Read state that is already loaded, such as `useWorkspace`, `useAgents`, or a cached query: an item
 that waits for data appears in the menu after it opens.
+
+To offer the item as a one-click button too, register it with `button: { icon }`. When the pointer is over
+a row, Paseo also mounts `Component` there and draws its `WorkspaceRowMenuItem` as an icon beside the
+Archive button, with `label` as the tooltip. The item stays in the menu, which is how people reach it on
+phones and touch screens.
+
+- A row shows at most two plugin buttons. Users choose which in the sidebar's **Show** menu, where
+  `title` and the `button` icon label the toggle. A button starts on if there is room.
+- `presentation` is `"button"` there and `"menu"` in the menu. As a button, render at most one
+  `WorkspaceRowMenuItem`; with more, the row shows no button. If a workspace can have several things to act
+  on, render one per thing in the menu, and as a button render the main one or `null`.
+- The button ignores presses until a promise from `onSelect` settles, even if the pointer leaves the row.
 
 ```tsx
 import type { PluginWorkspaceRowMenuItemProps } from "@getpaseo/plugin/client";
@@ -2869,6 +2881,7 @@ function FollowUp({ workspaceId }: PluginWorkspaceRowMenuItemProps) {
 client.addWorkspaceRowMenuItem({
   id: "follow-up",
   title: "Flag for follow-up",
+  button: { icon: "Flag" },
   Component: FollowUp,
 });
 ```
